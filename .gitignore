@@ -1,0 +1,20 @@
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+
+# Local application data and generated logs
+local-data/
+backups/
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
