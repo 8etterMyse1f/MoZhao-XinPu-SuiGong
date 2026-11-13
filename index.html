@@ -115,6 +115,8 @@
       .orid-step textarea { background: #fbfaf5; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); min-height: 88px; padding: 11px; resize: vertical; width: 100%; }
       .support-list { display: grid; gap: 8px; margin-top: 10px; }
       .support-item { align-items: flex-start; background: rgba(255, 253, 248, .72); border: 1px solid var(--line); border-radius: 8px; display: flex; gap: 10px; padding: 11px; }
+      .support-item:has(> label), .support-item:has(> details) { flex-direction: column; }
+      .support-item > label { align-items: flex-start; display: flex; gap: 10px; }
       .support-item input { accent-color: var(--leaf); height: 18px; margin: 2px 0 0; width: 18px; }
       .support-item strong { display: block; font-size: 13px; margin-bottom: 3px; }
       .support-item span { color: var(--muted); display: block; font-size: 12px; line-height: 1.55; white-space: pre-wrap; }
@@ -1200,6 +1202,10 @@
         const source = state.records.find(record => record.id === sourceId);
         return source ? `${source.title || source.type} · ${formatEntryDate(source)}` : '来源记录已删除';
       }
+      function renderTaskSource(task) {
+        const source = state.records.find(record => record.id === task.sourceId);
+        return source ? `<details><summary>查看来源复盘 · ${escapeHtml(formatEntryDate(source))}</summary>${renderTraceContent(source)}</details>` : '<span>来源记录已删除</span>';
+      }
       function formatTraceText(entry) {
         let text = String(entry.text || '').replace(/\r\n?/g, '\n').trim();
         if (entry.type !== '默照') return text;
@@ -1263,9 +1269,9 @@
         const recordsDetails = recordsForDetails.length > summaryRecords.length || !todayRecords.length ? `<details class="today-records-details"><summary>${todayRecords.length ? `按日期查看今天全部 ${todayRecords.length} 条` : `按日期查看最近 ${recordsForDetails.length} 条`}</summary><div class="today-date-groups">${renderTodayDateGroups(recordsForDetails)}</div></details>` : '';
         const inboxCount = state.records.filter(entry => entry.status === '待整理').length;
         const todayTasks = combinedTasksForDay();
-        const taskItems = todayTasks.map(task => `<label class="support-item"><input type="checkbox" data-task-id="${escapeHtml(task.id)}" ${task.completed ? 'checked' : ''} /><span><strong>${escapeHtml(task.text)}</strong><span>来源：${escapeHtml(task.source)}</span></span></label>`).join('');
+        const taskItems = todayTasks.map(task => `<div class="support-item"><label><input type="checkbox" data-task-id="${escapeHtml(task.id)}" ${task.completed ? 'checked' : ''} /><span><strong>${escapeHtml(task.text)}</strong><span>来源：${escapeHtml(task.source)}</span></span></label>${task.sourceId && task.source === '默照 · 明日最重要' ? renderTaskSource(task) : ''}</div>`).join('');
         const tomorrowTasks = tasksForDay(localDateKey(1));
-        const tomorrowItems = tomorrowTasks.map(task => `<div class="support-item"><span><strong>${escapeHtml(task.text)}</strong><span>来源：${escapeHtml(task.source)} · 明日自动转入今天的支点</span></span></div>`).join('');
+        const tomorrowItems = tomorrowTasks.map(task => `<div class="support-item"><span><strong>${escapeHtml(task.text)}</strong><span>来源：${escapeHtml(task.source)} · 明日自动转入今天的支点</span></span>${task.sourceId && task.source === '默照 · 明日最重要' ? renderTaskSource(task) : ''}</div>`).join('');
         return `<section class="screen">
           ${screenHeader('今日 · 留住发生的事', '先记下来，<br>不必立刻定义它。', '灵机一动、感受、进展或遗憾，都可以先放在这里。')}
           <section class="card quick-card" aria-label="快速记录">
@@ -1291,14 +1297,16 @@
       }
       function renderReview() {
         const reviewed = [state.review.praise, state.review.insight, state.review.tomorrow].filter(Boolean).length;
+        const todayRecords = state.records.filter(entry => entryDateKey(entry) === localDateKey() && entry.type === '随手记录');
         return `<section class="screen">
           ${screenHeader('默照 · 晚间复盘', '今晚，慢一点。', '先看见发生的事，再决定明天把力气放在哪里。')}
           <div class="tabs"><button type="button" class="is-active">今晚复盘</button><button type="button" data-go="today">今日碎片</button><button type="button" data-go="garden">心圃思考</button></div>
+          <details class="card"><summary>回看今天的随手记录 · ${todayRecords.length} 条</summary><div class="today-summary-list">${todayRecords.map(renderTodayEntry).join('') || '<p class="intro">今天还没有随手记录，也可以直接复盘。</p>'}</div></details>
           <section class="card">
             <p class="review-progress">已写 ${reviewed} / 3 项。每项都可只写一句。</p>
             <div class="review-question"><label for="praise"><em>一</em>今日值得肯定</label><small>小事也算：看到了夕阳、忍住了脾气、联系了家人。</small><textarea id="praise" placeholder="今天，我想肯定自己……">${escapeHtml(state.review.praise)}</textarea></div>
             <div class="review-question"><label for="insight"><em>二</em>看见与改进</label><small>只从事实出发：我感受到了什么？下一次想怎样做？</small><textarea id="insight" placeholder="经由这件事，我明白……">${escapeHtml(state.review.insight)}</textarea></div>
-            <div class="review-question"><label for="tomorrow"><em>三</em>明日最重要</label><small>最多三件。健康和家人优先，不用把每一刻塞满。</small><textarea id="tomorrow" placeholder="明天，我先做好……">${escapeHtml(state.review.tomorrow)}</textarea></div>
+            <div class="review-question"><label for="tomorrow"><em>三</em>明日最重要</label><small>每行一件，最多六件。健康和家人优先，不用把每一刻塞满。</small><textarea id="tomorrow" placeholder="明天，我先做好……">${escapeHtml(state.review.tomorrow)}</textarea></div>
             <div class="review-actions"><button type="button" class="secondary" id="review-one-line">今天先写一句</button><button type="button" class="primary" id="save-review">完成默照</button></div>
           </section>
           <p class="quiet">提醒节律：23:30 邀请复盘；若忘记，次日 12:00 温和补记；连续 3 天未写时，先问问最近是否有事占满了心力。</p>
@@ -1538,6 +1546,7 @@
         }
         const quick = document.getElementById('save-quick'); if (quick) quick.addEventListener('click', () => saveQuickRecord(false));
         const deferQuick = document.getElementById('defer-quick'); if (deferQuick) deferQuick.addEventListener('click', () => saveQuickRecord(true));
+        ['praise', 'insight', 'tomorrow'].forEach(key => document.getElementById(key)?.addEventListener('input', event => { state.review[key] = event.target.value; persist(); }));
         const saveReview = document.getElementById('save-review');
         if (saveReview) saveReview.addEventListener('click', () => {
           ['praise', 'insight', 'tomorrow'].forEach(key => state.review[key] = document.getElementById(key).value.trim());
@@ -1552,11 +1561,12 @@
             state.review.insight && { heading: '二、看见与改进', body: state.review.insight },
             state.review.tomorrow && { heading: '三、明日最重要', body: state.review.tomorrow }
           ].filter(Boolean);
-          state.records.unshift({ ...nowEntryMeta(), type: '默照', tags: ['日复盘'], meaningTags: ['日复盘'], lifeAreas: [], status: '已整理', title: '晚间默照', text: content, sections });
+          const reviewRecord = { ...nowEntryMeta(), type: '默照', tags: ['日复盘'], meaningTags: ['日复盘'], lifeAreas: [], status: '已整理', title: '晚间默照', text: content, sections };
+          state.records.unshift(reviewRecord);
           const tomorrowDate = localDateKey(1);
           splitTasks(state.review.tomorrow).forEach(taskText => {
             const exists = state.dailyTasks.some(task => task.date === tomorrowDate && task.text === taskText);
-            if (!exists) state.dailyTasks.push({ id: createId('task'), date: tomorrowDate, text: taskText, source: '默照 · 明日最重要', completed: false });
+            if (!exists) state.dailyTasks.push({ id: createId('task'), date: tomorrowDate, text: taskText, source: '默照 · 明日最重要', sourceId: reviewRecord.id, completed: false });
           });
           state.review = { praise: '', insight: '', tomorrow: '' }; persist(); showToast('今晚的默照已进入回溯时间线。'); render();
         });
